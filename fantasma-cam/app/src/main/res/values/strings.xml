@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">FantasmaCam</string>
+    <string name="hint">Tire uma foto… e veja quem mais estava lá.</string>
+    <string name="take_photo">📷 Tirar foto</string>
+    <string name="gallery">🖼️ Galeria</string>
+    <string name="rehaunt">👻 Outro</string>
+    <string name="save">💾 Salvar</string>
+    <string name="share">📤 Enviar</string>
+    <string name="preview_desc">Foto assombrada</string>
+</resources>
