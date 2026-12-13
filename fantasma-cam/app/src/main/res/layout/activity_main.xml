@@ -36,6 +36,31 @@
             android:visibility="gone" />
     </FrameLayout>
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp">
+
+        <Spinner
+            android:id="@+id/effect"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:backgroundTint="#FFA8B4C4"
+            android:popupBackground="#FF1A1A22" />
+
+        <Switch
+            android:id="@+id/keepColors"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="@string/keep_colors"
+            android:textColor="#FFD8E0EA"
+            android:textSize="14sp" />
+    </LinearLayout>
+
     <TextView
         android:id="@+id/status"
         android:layout_width="match_parent"

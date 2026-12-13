@@ -16,6 +16,7 @@
 
     <application
         android:allowBackup="true"
+        android:largeHeap="true"
         android:icon="@drawable/ic_ghost"
         android:roundIcon="@drawable/ic_ghost"
         android:label="@string/app_name"

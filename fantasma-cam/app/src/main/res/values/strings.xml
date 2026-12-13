@@ -7,4 +7,7 @@
     <string name="save">💾 Salvar</string>
     <string name="share">📤 Enviar</string>
     <string name="preview_desc">Foto assombrada</string>
+    <string name="keep_colors">Cores originais</string>
+    <string name="random_effect">🎲 Aparição aleatória</string>
+    <string name="hold_hint">Segure a foto para ver a original.</string>
 </resources>
