@@ -103,14 +103,15 @@ object HauntEngine {
     private fun personPath(cx: Float, top: Float, size: Float, robe: Boolean): Path {
         val pts = if (robe) ROBE_LEFT else LEGS_LEFT
         val n = pts.size / 2
+        val sx = size * 0.82f // silhueta um pouco mais estreita que os pontos
         val body = Path()
-        body.moveTo(cx + pts[0] * size, top + pts[1] * size)
-        for (i in 1 until n) body.lineTo(cx + pts[2 * i] * size, top + pts[2 * i + 1] * size)
-        for (i in n - 1 downTo 0) body.lineTo(cx - pts[2 * i] * size, top + pts[2 * i + 1] * size)
+        body.moveTo(cx + pts[0] * sx, top + pts[1] * size)
+        for (i in 1 until n) body.lineTo(cx + pts[2 * i] * sx, top + pts[2 * i + 1] * size)
+        for (i in n - 1 downTo 0) body.lineTo(cx - pts[2 * i] * sx, top + pts[2 * i + 1] * size)
         body.close()
         val head = Path().apply {
             addOval(
-                RectF(cx - 0.062f * size, top + 0.005f * size, cx + 0.062f * size, top + 0.18f * size),
+                RectF(cx - 0.058f * size, top + 0.005f * size, cx + 0.058f * size, top + 0.18f * size),
                 Path.Direction.CW,
             )
         }
@@ -156,28 +157,33 @@ object HauntEngine {
         }
         c.drawPath(path, body)
 
-        // cabelo comprido escuro caindo sobre o rosto
+        // cabelo comprido escuro caindo pelos ombros
         val hair = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(150, 18, 18, 24)
+            color = Color.argb(115, 18, 18, 24)
+            maskFilter = blur(size * 0.014f)
+        }
+        oval(c, cx, top + 0.16f * size, 0.068f * size, 0.13f * size, hair)
+
+        // rosto pálido e apagado
+        val face = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(120, 220, 226, 234)
             maskFilter = blur(size * 0.012f)
         }
-        oval(c, cx, top + 0.19f * size, 0.085f * size, 0.17f * size, hair)
+        oval(c, cx, top + 0.1f * size, 0.04f * size, 0.06f * size, face)
 
-        // rosto pálido
-        val face = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(175, 228, 232, 238)
-            maskFilter = blur(size * 0.008f)
-        }
-        oval(c, cx, top + 0.095f * size, 0.045f * size, 0.068f * size, face)
+        // mechas de cabelo por cima do rosto
+        hair.color = Color.argb(140, 14, 14, 20)
+        hair.maskFilter = blur(size * 0.006f)
+        oval(c, cx - 0.03f * size, top + 0.12f * size, 0.014f * size, 0.08f * size, hair)
+        oval(c, cx + 0.03f * size, top + 0.12f * size, 0.014f * size, 0.08f * size, hair)
 
-        // olhos e boca vazios
+        // olhos fundos
         val dark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(225, 6, 6, 10)
-            maskFilter = blur(size * 0.005f)
+            color = Color.argb(170, 6, 6, 10)
+            maskFilter = blur(size * 0.006f)
         }
-        oval(c, cx - 0.019f * size, top + 0.085f * size, 0.011f * size, 0.014f * size, dark)
-        oval(c, cx + 0.019f * size, top + 0.085f * size, 0.011f * size, 0.014f * size, dark)
-        oval(c, cx, top + 0.13f * size, 0.008f * size, 0.017f * size, dark)
+        oval(c, cx - 0.015f * size, top + 0.09f * size, 0.009f * size, 0.008f * size, dark)
+        oval(c, cx + 0.015f * size, top + 0.09f * size, 0.009f * size, 0.008f * size, dark)
 
         c.restore()
     }
