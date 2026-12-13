@@ -24,7 +24,8 @@ Luz espiritual · Presença invisível · Rosto na escuridão · Olhos no escuro
 
 \* precisa de uma pessoa na foto · \*\* precisa de um rosto visível
 
-Escolha uma na lista ou deixe em "Aparição aleatória".
+Escolha uma na lista ou deixe em "Aparição aleatória". A barra **Intensidade** deixa a
+aparição mais discreta (esquerda) ou mais forte (direita); no meio é o padrão.
 
 ## Botões
 

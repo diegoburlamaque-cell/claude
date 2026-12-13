@@ -22,12 +22,14 @@ enum class Blend {
  * (pessoas tapam a aparição) e repondo o granulado do sensor onde a aparição
  * apagaria a textura original.
  */
-class Compositor(val scene: Scene, val out: Img, seed: Int) {
+class Compositor(val scene: Scene, val out: Img, seed: Int, gain: Float = 1f) {
+    /** Intensidade geral das aparições (1 = normal). */
+    val gain = clamp(gain, 0.2f, 3f)
     private val rand = FastRandom(seed)
     val w = out.w
     val h = out.h
 
-    fun blendPixel(i: Int, blend: Blend, cr: Float, cg: Float, cb: Float, a: Float, grain: Float) {
+    fun blendPixel(i: Int, blend: Blend, cr: Float, cg: Float, cb: Float, a0: Float, grain: Float) {
         val p = out.px[i]
         val r = ((p shr 16) and 255).toFloat()
         val g = ((p shr 8) and 255).toFloat()
@@ -48,6 +50,7 @@ class Compositor(val scene: Scene, val out: Img, seed: Int) {
                 tr = lerp(v, cr, 0.45f); tg = lerp(v, cg, 0.45f); tb = lerp(v, cb, 0.45f)
             }
         }
+        val a = min(a0 * gain, 0.97f)
         var nr = r + (tr - r) * a
         var ng = g + (tg - g) * a
         var nb = b + (tb - b) * a
@@ -103,7 +106,7 @@ class Compositor(val scene: Scene, val out: Img, seed: Int) {
                 val gx = mask.sample(u + 1f, v) - mask.sample(u - 1f, v)
                 val gy = mask.sample(u, v + 1f) - mask.sample(u, v - 1f)
                 if (gx * gx + gy * gy < 1e-6f) continue
-                var k = amount
+                var k = amount * gain
                 if (occlusion > 0f) k *= 1f - occlusion * scene.personAt(x + 0.5f, y + 0.5f)
                 out.px[y * w + x] = sampleImg(src, x + 0.5f + gx * k, y + 0.5f + gy * k)
             }
@@ -127,9 +130,10 @@ class Compositor(val scene: Scene, val out: Img, seed: Int) {
                 val ring = smoothstep(0.55f, 0.98f, dd) * 0.55f
                 return (0.3f + ring + (tex - 0.5f) * 0.25f) * edge
             }
-            val ar = prof(d * 0.985f) * strength
-            val ag = prof(d) * strength
-            val ab = prof(d * 1.015f) * strength
+            val sg = min(strength * gain, 0.95f)
+            val ar = prof(d * 0.985f) * sg
+            val ag = prof(d) * sg
+            val ab = prof(d * 1.015f) * sg
             if (ar + ag + ab < 0.004f) continue
             val i = y * w + x
             val p = out.px[i]

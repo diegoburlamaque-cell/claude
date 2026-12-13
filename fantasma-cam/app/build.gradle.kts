@@ -11,8 +11,8 @@ android {
         applicationId = "br.fantasmacam"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = 3
+        versionName = "2.1"
         // só processadores de celulares (deixa o APK bem menor)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

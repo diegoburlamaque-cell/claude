@@ -39,9 +39,9 @@ object HauntEngine {
      * Gera a foto assombrada. Com [keepColors] a foto continua exatamente a mesma,
      * só com a aparição misturada; sem ele, ganha também um tom frio de filme antigo.
      */
-    fun render(scene: Scene, effect: Effect, keepColors: Boolean, seed: Int): Img {
+    fun render(scene: Scene, effect: Effect, keepColors: Boolean, seed: Int, intensity: Float = 1f): Img {
         val out = scene.img.copy()
-        val comp = Compositor(scene, out, seed)
+        val comp = Compositor(scene, out, seed, intensity)
         val rnd = Random(seed)
         val fx = Fx(scene, comp, rnd, Noise(seed))
         when (effect) {
@@ -178,9 +178,9 @@ private class Fx(val scene: Scene, val comp: Compositor, val rnd: Random, val no
                 a *= 1f - smoothstep(0.6f, 1.02f, yu) * 0.9f
                 if (wispy) {
                     // a parte de baixo vira fumaça; cabeça e tronco continuam visíveis
-                    val wisp = 0.35f + 0.65f * smoothstep(0.35f, 0.62f, noise.fbm(x * ns * 1.4f + 40f, y * ns * 0.3f))
+                    val wisp = 0.55f + 0.45f * smoothstep(0.35f, 0.62f, noise.fbm(x * ns * 1.4f + 40f, y * ns * 0.3f))
                     a *= lerp(1f, wisp, smoothstep(0.25f, 0.8f, yu))
-                    a *= 1f - 0.25f * smoothstep(0.3f, 0.9f, yu)
+                    a *= 1f - 0.15f * smoothstep(0.3f, 0.9f, yu)
                 }
                 a
             }
@@ -198,6 +198,24 @@ private class Fx(val scene: Scene, val comp: Compositor, val rnd: Random, val no
     fun refractFigure(fig: Figure, pl: Place, amount: Float, occlusion: Float) {
         val k = pl.height / fig.unit
         comp.refract(fig.mask, pl.cx - fig.ox * k, pl.top - fig.oy * k, fig.mask.w * k, fig.mask.h * k, amount / k, occlusion)
+    }
+
+    /**
+     * Aparição luminosa: refração do ar, brilho difuso em volta (aura),
+     * corpo como névoa clara e um núcleo mais luminoso.
+     */
+    fun ghostly(fig: Figure, pl: Place, strength: Float) {
+        refractFigure(fig, pl, pl.height * 0.007f, 1f)
+        val aura = Mask(fig.mask.w, fig.mask.h)
+        System.arraycopy(fig.mask.a, 0, aura.a, 0, aura.a.size)
+        aura.blur(max(2, fig.mask.h / 45))
+        aura.fadeBorder(6f)
+        val col = ghostColor()
+        stampFigure(fig, pl, Blend.LIGHT, col, strength * 0.4f, 1f, aura)
+        stampFigure(fig, pl, Blend.HAZE, col, strength, 1f)
+        val core = Mask(fig.mask.w, fig.mask.h)
+        for (i in core.a.indices) core.a[i] = smoothstep(0.45f, 1f, fig.mask.a[i])
+        stampFigure(fig, pl, Blend.LIGHT, col, strength * 0.35f, 1f, core)
     }
 
     /** Escolhe onde a figura fica: no mesmo chão das pessoas e, se possível, num espaço livre. */
@@ -258,9 +276,8 @@ private class Fx(val scene: Scene, val comp: Compositor, val rnd: Random, val no
     fun whiteLady() {
         val pl = place(peek = rnd.nextFloat() < 0.15f)
         val fig = silhouette(robe = true, wispy = true)
-        refractFigure(fig, pl, pl.height * 0.006f, 1f)
         val lum = scene.lumaAt(pl.cx, pl.top + pl.height * 0.4f) / 255f
-        stampFigure(fig, pl, Blend.HAZE, ghostColor(), rnd.f(0.58f, 0.7f) + 0.15f * lum, 1f)
+        ghostly(fig, pl, rnd.f(0.74f, 0.84f) + 0.1f * lum)
 
         // cabelo comprido caindo sobre o rosto
         val hair = Mask(fig.mask.w, fig.mask.h)
@@ -270,13 +287,13 @@ private class Fx(val scene: Scene, val comp: Compositor, val rnd: Random, val no
         hair.blur(2)
         val ns = 1f / (fig.unit * 0.012f)
         hair.map { x, y, v -> v * (0.45f + 0.55f * noise.fbm(x * ns, y * ns * 0.08f)) * (1f - smoothstep(0.2f, 0.32f, (y - fig.oy) / fig.unit)) }
-        stampFigure(fig, pl, Blend.SHADOW, shadowColor(0.12f), rnd.f(0.45f, 0.6f), 1f, hair)
+        stampFigure(fig, pl, Blend.SHADOW, shadowColor(0.1f), rnd.f(0.6f, 0.75f), 1f, hair)
     }
 
     fun shadowPerson() {
         val pl = place(peek = rnd.nextFloat() < 0.25f)
         val fig = silhouette(robe = rnd.nextFloat() < 0.2f, wispy = false)
-        stampFigure(fig, pl, Blend.SHADOW, shadowColor(0.08f), rnd.f(0.62f, 0.85f), 1f)
+        stampFigure(fig, pl, Blend.SHADOW, shadowColor(0.06f), rnd.f(0.8f, 0.92f), 1f)
         if (rnd.nextFloat() < 0.3f) figureEyes(fig, pl)
     }
 
@@ -284,11 +301,10 @@ private class Fx(val scene: Scene, val comp: Compositor, val rnd: Random, val no
         val pl = place(peek = true)
         val fig = silhouette(robe = rnd.nextFloat() < 0.4f, wispy = rnd.nextBoolean())
         if (rnd.nextBoolean()) {
-            stampFigure(fig, pl, Blend.SHADOW, shadowColor(0.08f), rnd.f(0.6f, 0.82f), 1f)
+            stampFigure(fig, pl, Blend.SHADOW, shadowColor(0.06f), rnd.f(0.78f, 0.9f), 1f)
             if (rnd.nextFloat() < 0.4f) figureEyes(fig, pl)
         } else {
-            refractFigure(fig, pl, pl.height * 0.005f, 1f)
-            stampFigure(fig, pl, Blend.HAZE, ghostColor(), rnd.f(0.5f, 0.7f), 1f)
+            ghostly(fig, pl, rnd.f(0.72f, 0.85f))
         }
     }
 
@@ -296,10 +312,9 @@ private class Fx(val scene: Scene, val comp: Compositor, val rnd: Random, val no
         val pl = place(peek = rnd.nextFloat() < 0.5f, scale = rnd.f(0.5f, 0.62f))
         val fig = silhouette(robe = true, wispy = rnd.nextBoolean(), child = true)
         if (rnd.nextFloat() < 0.55f) {
-            refractFigure(fig, pl, pl.height * 0.006f, 1f)
-            stampFigure(fig, pl, Blend.HAZE, ghostColor(), rnd.f(0.5f, 0.7f), 1f)
+            ghostly(fig, pl, rnd.f(0.72f, 0.85f))
         } else {
-            stampFigure(fig, pl, Blend.SHADOW, shadowColor(0.08f), rnd.f(0.6f, 0.8f), 1f)
+            stampFigure(fig, pl, Blend.SHADOW, shadowColor(0.06f), rnd.f(0.76f, 0.9f), 1f)
         }
     }
 
@@ -334,7 +349,7 @@ private class Fx(val scene: Scene, val comp: Compositor, val rnd: Random, val no
         }
         val dy = -pb.height * rnd.f(0f, 0.035f)
         val scale = rnd.f(0.97f, 1.04f)
-        val strength = rnd.f(0.34f, 0.5f)
+        val strength = rnd.f(0.52f, 0.66f)
         val pcx = pb.cx; val pBottom = pb.bottom
         val x0 = max(0, (pb.left + dx - pb.width * 0.1f).toInt()); val x1 = min(scene.w - 1, (pb.right + dx + pb.width * 0.1f).toInt())
         val y0 = max(0, (pb.top + dy - pb.height * 0.06f).toInt()); val y1 = min(scene.h - 1, (pb.bottom + dy).toInt())
@@ -382,7 +397,7 @@ private class Fx(val scene: Scene, val comp: Compositor, val rnd: Random, val no
         val tcx = f.cx + dir * f.width * rnd.f(0.8f, 1.15f)
         val tcy = f.cy - f.height * rnd.f(0.05f, 0.3f)
         val rx = f.width * 0.6f * s; val ry = f.height * 0.8f * s
-        val strength = rnd.f(0.45f, 0.62f)
+        val strength = rnd.f(0.62f, 0.76f)
         val eyeR = f.width * 0.11f
         val ns = 1f / (f.width * 0.15f)
         for (y in max(0, (tcy - ry).toInt())..min(scene.h - 1, (tcy + ry).toInt())) {
@@ -488,7 +503,7 @@ private class Fx(val scene: Scene, val comp: Compositor, val rnd: Random, val no
         m.map { x, y, v -> v * (0.85f + 0.15f * noise.fbm(x * ns, y * ns)) }
         m.fadeBorder(40f)
         val x0 = cx - size / 2; val y0 = cy - size / 2
-        comp.stamp(m, x0, y0, size, size, Blend.SHADOW, shadowColor(0.1f), rnd.f(0.66f, 0.8f), 0f)
+        comp.stamp(m, x0, y0, size, size, Blend.SHADOW, shadowColor(0.08f), rnd.f(0.8f, 0.9f), 0f)
     }
 
     fun orbs() {
@@ -503,7 +518,7 @@ private class Fx(val scene: Scene, val comp: Compositor, val rnd: Random, val no
                 1 -> rgb(215, 230, 255)
                 else -> rgb(245, 245, 245)
             }
-            comp.orb(x, y, r, col, rnd.f(0.25f, 0.5f) * (1.25f - 0.7f * lum), noise)
+            comp.orb(x, y, r, col, rnd.f(0.4f, 0.65f) * (1.3f - 0.6f * lum), noise)
         }
     }
 
@@ -511,27 +526,35 @@ private class Fx(val scene: Scene, val comp: Compositor, val rnd: Random, val no
         val pb = scene.personBox
         val rw: Float; val rh: Float; val rx: Float; val ry: Float
         if (pb != null && rnd.nextFloat() < 0.7f) {
-            rw = min(w, pb.width * rnd.f(1.6f, 2.4f)); rh = min(h, pb.height * rnd.f(1.0f, 1.3f))
+            rw = min(w, pb.width * rnd.f(1.1f, 1.6f)); rh = min(h, pb.height * rnd.f(0.85f, 1.15f))
             rx = pb.cx - rw / 2 + rnd.f(-0.2f, 0.2f) * pb.width; ry = pb.top - rh * 0.1f
         } else {
-            rw = w * rnd.f(0.45f, 0.8f); rh = h * rnd.f(0.5f, 0.85f)
+            rw = w * rnd.f(0.35f, 0.6f); rh = h * rnd.f(0.45f, 0.75f)
             rx = rnd.f(0f, w - rw); ry = rnd.f(0f, h - rh)
         }
         val mw = 260; val mh = max(60, (260 * rh / rw).toInt().coerceAtMost(520))
         val m = Mask(mw, mh)
-        val s1 = rnd.f(2.2f, 3.5f)
+        val s1 = rnd.f(3.5f, 5.5f)
         val sigX = rnd.f(0.16f, 0.24f); val sigY = rnd.f(0.22f, 0.32f)
         m.map { x, y, _ ->
             val u = x / mw.toFloat(); val v = y / mh.toFloat()
             val q = noise.fbm(u * s1, v * s1 * 0.6f)
             val n = noise.fbm(u * s1 * 1.3f + q * 2.6f + 7f, v * s1 * 0.5f + q * 1.6f, 5)
             val env = exp(-((u - 0.5f) * (u - 0.5f) / (2 * sigX * sigX) + (v - 0.55f) * (v - 0.55f) / (2 * sigY * sigY)))
-            smoothstep(0.38f, 0.6f, n) * env
+            // filamentos (cristas do ruído) + nuvens: aspecto de fumaça
+            val ridge = 1f - kotlin.math.abs(n - 0.5f) * 2f
+            val r2 = ridge * ridge; val filament = r2 * r2 * r2
+            (0.55f * smoothstep(0.47f, 0.6f, n) + 0.85f * filament) * env
         }
         m.blur(2, 2)
         m.blurVertical(3, 1)
         m.fadeBorder(12f)
-        comp.stamp(m, rx, ry, rw, rh, Blend.HAZE, ghostColor(), rnd.f(0.62f, 0.8f), 0.55f)
+        // contraste: partes densas bem visíveis, resto quase transparente
+        val mx = max(1e-4f, m.a.max())
+        for (i in m.a.indices) m.a[i] = smoothstep(0.12f, 0.85f, m.a[i] / mx)
+        val col = ghostColor()
+        comp.stamp(m, rx, ry, rw, rh, Blend.HAZE, col, rnd.f(0.8f, 0.92f), 0.5f)
+        comp.stamp(m, rx, ry, rw, rh, Blend.LIGHT, col, rnd.f(0.3f, 0.4f), 0.5f)
     }
 
     fun spiritLight() {
@@ -568,8 +591,8 @@ private class Fx(val scene: Scene, val comp: Compositor, val rnd: Random, val no
     fun presence() {
         val pl = place(peek = false)
         val fig = silhouette(robe = false, wispy = false)
-        refractFigure(fig, pl, pl.height * 0.02f, 1f)
-        stampFigure(fig, pl, Blend.LIGHT, ghostColor(), 0.07f, 1f)
+        refractFigure(fig, pl, pl.height * 0.03f, 1f)
+        stampFigure(fig, pl, Blend.HAZE, ghostColor(), 0.2f, 1f)
     }
 
     /** Rosto pálido surgindo da parte mais escura da foto. */
@@ -604,17 +627,19 @@ private class Fx(val scene: Scene, val comp: Compositor, val rnd: Random, val no
         skin.fillEllipse(100f, 125f, 60f, 88f)
         skin.blur(5)
         val ns = 1f / 22f
-        skin.map { x, yy, v -> v * (0.55f + 0.45f * noise.fbm(x * ns, yy * ns)) * (1f - smoothstep(0.6f, 1f, yy / fh.toFloat())) }
+        skin.map { x, yy, v -> v * (0.4f + 0.6f * noise.fbm(x * ns, yy * ns)) * (1f - smoothstep(0.6f, 1f, yy / fh.toFloat())) }
         val holes = Mask(fw, fh)
-        holes.fillEllipse(76f, 112f, 15f, 18f)
-        holes.fillEllipse(124f, 112f, 15f, 18f)
-        holes.fillEllipse(100f, 190f, 11f, 25f)
-        holes.fillEllipse(100f, 150f, 6f, 8f, 0f, 0.5f)
-        holes.blur(3)
+        // órbitas fundas (mais largas que altas) e boca entreaberta, sem contornos
+        holes.fillEllipse(77f, 114f, 17f, 12f, 0.12f)
+        holes.fillEllipse(123f, 114f, 17f, 12f, -0.12f)
+        holes.fillEllipse(100f, 188f, 10f, 14f, 0f, 0.75f)
+        holes.fillEllipse(100f, 152f, 7f, 6f, 0f, 0.35f)
+        holes.blur(5)
+        holes.map { x, yy, v -> v * (0.6f + 0.4f * noise.fbm(x * ns * 1.5f, yy * ns * 1.5f)) }
         val sh = size * fh / fw
         val lum = best / 255f
-        comp.stamp(skin, x0, y0, size, sh, Blend.LIGHT, ghostColor(), rnd.f(0.22f, 0.32f) + 0.15f * lum, 1f)
-        comp.stamp(holes, x0, y0, size, sh, Blend.SHADOW, shadowColor(0.05f), rnd.f(0.55f, 0.75f), 1f)
+        comp.stamp(skin, x0, y0, size, sh, Blend.LIGHT, ghostColor(), rnd.f(0.34f, 0.44f) + 0.15f * lum, 1f)
+        comp.stamp(holes, x0, y0, size, sh, Blend.SHADOW, shadowColor(0.05f), rnd.f(0.6f, 0.72f), 1f)
     }
 
     fun eyes() {

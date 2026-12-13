@@ -23,6 +23,7 @@ import android.widget.Switch
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.ProgressBar
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -54,6 +55,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var effectSpinner: Spinner
     private lateinit var keepColors: Switch
+    private lateinit var intensity: SeekBar
 
     /** A foto exatamente como foi tirada (só corrigida a rotação). */
     private var original: Bitmap? = null
@@ -106,6 +108,7 @@ class MainActivity : ComponentActivity() {
         val btnShare = findViewById<Button>(R.id.btnShare)
         effectSpinner = findViewById(R.id.effect)
         keepColors = findViewById(R.id.keepColors)
+        intensity = findViewById(R.id.intensity)
         buttons = listOf(btnCamera, btnGallery, btnAgain, btnSave, btnShare)
         resultButtons = listOf(btnAgain, btnSave, btnShare)
 
@@ -125,6 +128,11 @@ class MainActivity : ComponentActivity() {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
         keepColors.setOnCheckedChangeListener { _, _ -> if (scene != null) render(reroll = false) }
+        intensity.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {}
+            override fun onStartTrackingTouch(bar: SeekBar?) {}
+            override fun onStopTrackingTouch(bar: SeekBar?) { if (scene != null) render(reroll = false) }
+        })
         setupCompare()
         btnSave.setOnClickListener { requestSave() }
         btnShare.setOnClickListener { share() }
@@ -186,9 +194,11 @@ class MainActivity : ComponentActivity() {
         }
         val eff = effect ?: return
         val keep = keepColors.isChecked
+        // 0..100 -> 0,5x..1,6x (meio = normal)
+        val gain = if (intensity.progress <= 50) 0.5f + intensity.progress / 100f else 1f + (intensity.progress - 50) / 50f * 0.6f
         val s = seed
         runInBackground("Invocando…") {
-            val bmp = SceneBuilder.toBitmap(HauntEngine.render(sc, eff, keep, s))
+            val bmp = SceneBuilder.toBitmap(HauntEngine.render(sc, eff, keep, s, gain))
             return@runInBackground { show(bmp, eff) }
         }
     }
